@@ -1,0 +1,13 @@
+diff --git a/core/src/CreateBarcode.cpp b/core/src/CreateBarcode.cpp
+index 8627cef1..e694a26e 100644
+--- a/core/src/CreateBarcode.cpp
++++ b/core/src/CreateBarcode.cpp
+@@ -45,6 +45,8 @@ struct CreatorOptions::Data
+ 	// structured_append (idx, cnt, ID)
+ 
+ 	mutable unique_zint_symbol zint;
++
++	Data(BarcodeFormat fmt, std::string opts) : format(fmt), options(std::move(opts)) {}
+ };
+ 
+ // TODO: check return type
