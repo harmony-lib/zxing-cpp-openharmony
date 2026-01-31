@@ -1,10 +1,20 @@
 {
-  "name": "zxingcpp",
-  "version": "1.0.0",
-  "description": "Please describe the basic information.",
-  "main": "Index.ets",
-  "author": "",
-  "license": "Apache-2.0",
+  "types": "",
+  "type": "module",
+  "tags": [
+  ],
+  "keywords": [
+    "harmonyos",
+    "openharmony",
+    "arkts"
+  ],
+  "name": "@harmony-lib/zxing",
+  "version": "1.0.0-rc.0",
+  "description": "A professional MQTT client library for OpenHarmony, based on Eclipse Paho MQTT C library.",
+  "repository": "https://github.com/SettZhao/zxing-cpp-openharmony",
+  "main": "index.ts",
+  "author": "SettZhao",
+  "license": "Apache License 2.0",
   "dependencies": {
     "libzxingcpp.so": "file:./src/main/cpp/types/libzxingcpp"
   }

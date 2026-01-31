@@ -5,6 +5,8 @@
   "main": "",
   "author": "",
   "license": "",
-  "dependencies": {}
+  "dependencies": {
+    "@harmony-lib/zxing": "file:../zxingcpp"
+  }
 }
 

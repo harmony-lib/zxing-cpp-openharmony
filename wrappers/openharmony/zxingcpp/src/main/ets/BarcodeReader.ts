@@ -1,0 +1,131 @@
+/*
+* Copyright 2021 Axel Waggershauser
+*/
+// SPDX-License-Identifier: Apache-2.0
+
+import { common2D } from '@kit.ArkGraphics2D';
+import { image } from '@kit.ImageKit';
+import { readBitmap } from 'libzxingcpp.so';
+
+export enum Format{
+  NONE, AZTEC, CODABAR, CODE_39, CODE_93, CODE_128, DATA_BAR, DATA_BAR_EXPANDED, DATA_BAR_LIMITED,
+  DATA_MATRIX, DX_FILM_EDGE, EAN_8, EAN_13, ITF, MAXICODE, PDF_417, QR_CODE, MICRO_QR_CODE, RMQR_CODE, UPC_A, UPC_E
+}
+
+enum ContentType {
+  TEXT, BINARY, MIXED, GS1, ISO15434, UNKNOWN_ECI
+}
+
+enum Binarizer {
+  LOCAL_AVERAGE, GLOBAL_HISTOGRAM, FIXED_THRESHOLD, BOOL_CAST
+}
+
+enum EanAddOnSymbol {
+  IGNORE, READ, REQUIRE
+}
+
+enum TextMode {
+  PLAIN, ECI, HRI, HEX, ESCAPED
+}
+
+enum ErrorType {
+  FORMAT, CHECKSUM, UNSUPPORTED
+}
+
+export class Options {
+  formats: Array<Format>
+  tryHarder: boolean
+  tryRotate: boolean
+  tryInvert: boolean
+  tryDownscale: boolean
+  tryDenoise: boolean
+  isPure: boolean
+  binarizer: Binarizer
+  downscaleFactor: number
+  downscaleThreshold: number
+  minLineCount: number
+  maxNumberOfSymbols: number
+  tryCode39ExtendedMode: boolean
+  returnErrors: boolean
+  eanAddOnSymbol: EanAddOnSymbol
+  textMode: TextMode
+  constructor(
+    formats: Set<Format> = new Set<Format>(),
+    tryHarder: boolean = false,
+    tryRotate: boolean = false,
+    tryInvert: boolean = false,
+    tryDownscale: boolean = false,
+    tryDenoise: boolean = false,
+    isPure: boolean = false,
+    binarizer: Binarizer = Binarizer.LOCAL_AVERAGE,
+    downscaleFactor: number = 3,
+    downscaleThreshold: number = 50,
+    minLineCount: number = 2,
+    maxNumberOfSymbols: number = 0xff,
+    tryCode39ExtendedMode: boolean = true,
+    returnErrors: boolean = false,
+    eanAddOnSymbol: EanAddOnSymbol = EanAddOnSymbol.IGNORE,
+    textMode: TextMode = TextMode.HRI
+  ) {
+    this.formats = Array.from(formats)
+    this.tryHarder = tryHarder
+    this.tryRotate = tryRotate
+    this.tryInvert = tryInvert
+    this.tryDownscale = tryDownscale
+    this.tryDenoise = tryDenoise
+    this.isPure = isPure
+    this.binarizer = binarizer
+    this.downscaleFactor = downscaleFactor
+    this.downscaleThreshold = downscaleThreshold
+    this.minLineCount = minLineCount
+    this.maxNumberOfSymbols = maxNumberOfSymbols
+    this.tryCode39ExtendedMode = tryCode39ExtendedMode
+    this.returnErrors = returnErrors
+    this.eanAddOnSymbol = eanAddOnSymbol
+    this.textMode = textMode
+  }
+}
+
+interface ZxingError {
+  type: ErrorType;
+  message: string;
+}
+
+interface Position {
+  topLeft: common2D.Point,
+  topRight: common2D.Point,
+  bottomRight: common2D.Point,
+  bottomLeft: common2D.Point,
+  orientation: number
+}
+
+export interface Result {
+  format: Format,
+  bytes?: ArrayBuffer,
+  text?: string,
+  contentType: ContentType,
+  position: Position,
+  orientation: number,
+  ecLevel?: string,
+  symbologyIdentifier?: string,
+  sequenceSize: number,
+  sequenceIndex: number,
+  sequenceId?: string,
+  readerInit: boolean,
+  lineCount: number,
+  error?: ZxingError,
+}
+
+export class BarcodeReader {
+  options: Options
+  constructor(options: Options = new Options()) {
+    this.options = options
+  }
+  public lastReadTime : number = 0 // runtime of last read call in ms (for debugging purposes only)
+
+  public read(bitmap: image.PixelMap, cropRect: common2D.Rect = {left: 0, top: 0, right: 0, bottom: 0}, rotation: number = 0): Array<Result> {
+    let result = readBitmap(bitmap, cropRect.left, cropRect.top, cropRect.right - cropRect.left, cropRect.bottom - cropRect.top, rotation, this.options)
+    this.lastReadTime = result.time
+    return result.res
+  }
+}

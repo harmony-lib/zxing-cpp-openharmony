@@ -45,6 +45,8 @@ struct CreatorOptions::Data
 	// structured_append (idx, cnt, ID)
 
 	mutable unique_zint_symbol zint;
+
+	Data(BarcodeFormat fmt, std::string opts) : format(fmt), options(std::move(opts)) {}
 };
 
 // TODO: check return type

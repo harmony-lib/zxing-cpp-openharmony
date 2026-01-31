@@ -1,12 +1,25 @@
 {
   "app": {
-    "signingConfigs": [],
+    "signingConfigs": [
+      {
+        "name": "default",
+        "type": "HarmonyOS",
+        "material": {
+          "certpath": "C:\\Users\\zhf\\.ohos\\config\\default_openharmony_epsUJRb3fdWvJVtnatljU3Br1BmvgJAcpR5pxpKGLg4=.cer",
+          "keyAlias": "debugKey",
+          "keyPassword": "0000001ABFA58F745059E3AEC475032761E990F508ABD66E7BEE4AD895937D4EF500C0776DC276D34AD3",
+          "profile": "C:\\Users\\zhf\\.ohos\\config\\default_openharmony_epsUJRb3fdWvJVtnatljU3Br1BmvgJAcpR5pxpKGLg4=.p7b",
+          "signAlg": "SHA256withECDSA",
+          "storeFile": "C:\\Users\\zhf\\.ohos\\config\\default_openharmony_epsUJRb3fdWvJVtnatljU3Br1BmvgJAcpR5pxpKGLg4=.p12",
+          "storePassword": "0000001A3E75C7BE78B1441B9626E971AD4839A034451A4CA2F545701F479C323F36273F4F976A020239"
+        }
+      }
+    ],
     "products": [
       {
         "name": "default",
         "signingConfig": "default",
-        "targetSdkVersion": "6.0.2(22)",
-        "compatibleSdkVersion": "6.0.2(22)",
+        "compatibleSdkVersion": "6.0.1(21)",
         "runtimeOS": "HarmonyOS",
         "buildOption": {
           "strictMode": {
