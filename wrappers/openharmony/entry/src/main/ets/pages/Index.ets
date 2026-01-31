@@ -55,7 +55,7 @@ struct Index {
 
       // 使用BarcodeReader扫描
       const startTime = Date.now();
-      const results: Array<Result> = this.reader.read(
+      const results: Array<Result> = this.reader.readSync(
         this.imagePixelMap,
         { left: 0, top: 0, right: 0, bottom: 0 } as common2D.Rect,
         0

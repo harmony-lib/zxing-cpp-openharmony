@@ -368,6 +368,120 @@ static napi_value Read(napi_env env, ImageView image, const ReaderOptions& opts)
 	}
 }
 
+// 异步工作数据结构
+struct AsyncReadWork {
+	napi_async_work asyncWork = nullptr;
+	napi_deferred deferred = nullptr;
+	napi_ref callbackRef = nullptr;
+	
+	// 输入数据
+	uint8_t* pixels = nullptr;
+	int width = 0;
+	int height = 0;
+	ImageFormat format = ImageFormat::None;
+	int rowStride = 0;
+	int rect_left = 0;
+	int rect_top = 0;
+	int rect_width = 0;
+	int rect_height = 0;
+	int rotation = 0;
+	ReaderOptions options;
+	
+	// 输出数据
+	Barcodes results;
+	int64_t readTime = 0;
+	std::string errorMsg;
+	bool hasError = false;
+};
+
+// 异步执行函数（在工作线程中执行）
+static void ExecuteReadBarcodes(napi_env env, void* data)
+{
+	AsyncReadWork* work = static_cast<AsyncReadWork*>(data);
+	try {
+		LOGD("Async: Starting ReadBarcodes in worker thread");
+		LOGD("Async: Original image size: %{public}dx%{public}d", work->width, work->height);
+		
+		auto image = ImageView{work->pixels, work->width, work->height, work->format, work->rowStride}
+			.cropped(work->rect_left, work->rect_top, work->rect_width, work->rect_height)
+			.rotated(work->rotation);
+		
+		LOGD("Async: After crop/rotate: %{public}dx%{public}d", image.width(), image.height());
+		
+		auto startTime = std::chrono::high_resolution_clock::now();
+		work->results = ReadBarcodes(image, work->options);
+		auto duration = std::chrono::high_resolution_clock::now() - startTime;
+		work->readTime = std::chrono::duration_cast<std::chrono::milliseconds>(duration).count();
+		
+		LOGD("Async: ReadBarcodes completed in %lld ms, found %zu barcodes", work->readTime, work->results.size());
+	} catch (const std::exception& e) {
+		work->hasError = true;
+		work->errorMsg = e.what();
+		LOGE("Async: Exception in ReadBarcodes: %s", e.what());
+	} catch (...) {
+		work->hasError = true;
+		work->errorMsg = "Unknown exception in ReadBarcodes";
+		LOGE("Async: Unknown exception in ReadBarcodes");
+	}
+}
+
+// 异步完成回调（在主线程中执行）
+static void CompleteReadBarcodes(napi_env env, napi_status status, void* data)
+{
+	AsyncReadWork* work = static_cast<AsyncReadWork*>(data);
+	
+	napi_value result = nullptr;
+	
+	if (work->hasError || status != napi_ok) {
+		// 创建错误对象
+		napi_value error;
+		napi_create_error(env, nullptr, nullptr, &error);
+		napi_value errorMsg;
+		napi_create_string_utf8(env, work->hasError ? work->errorMsg.c_str() : "Async work failed", NAPI_AUTO_LENGTH, &errorMsg);
+		napi_set_named_property(env, error, "message", errorMsg);
+		
+		// Reject Promise
+		napi_reject_deferred(env, work->deferred, error);
+	} else {
+		// 构建结果对象
+		napi_value lastReadTime;
+		napi_create_int32(env, work->readTime, &lastReadTime);
+		
+		napi_value array;
+		napi_create_array(env, &array);
+		
+		if (!work->results.empty()) {
+			LOGD("Async: Processing %zu barcode results", work->results.size());
+			for (size_t i = 0; i < work->results.size(); ++i) {
+				const auto& barcode = work->results[i];
+				napi_value item = NewResult(env, barcode);
+				napi_set_element(env, array, i, item);
+			}
+		} else {
+			LOGD("Async: No barcodes found");
+		}
+		
+		napi_create_object(env, &result);
+		napi_set_named_property(env, result, "time", lastReadTime);
+		napi_set_named_property(env, result, "res", array);
+		
+		// Resolve Promise
+		napi_resolve_deferred(env, work->deferred, result);
+	}
+	
+	// 清理资源
+	if (work->pixels) {
+		delete[] work->pixels;
+		work->pixels = nullptr;
+	}
+	
+	if (work->asyncWork) {
+		napi_delete_async_work(env, work->asyncWork);
+	}
+	
+	delete work;
+}
+
 napi_value Arkts_zxingcpp_BarcodeReader_readBitmap(napi_env env, napi_callback_info info) 
 {
 	size_t size = 7;
@@ -435,10 +549,10 @@ napi_value Arkts_zxingcpp_BarcodeReader_readBitmap(napi_env env, napi_callback_i
 	size_t bufferSize = 0;
 	switch (pixelFormat) {
 		case PIXEL_FORMAT_ALPHA_8:
-			bufferSize = rowStride * height; // 1字节/像素
+			bufferSize = rowStride * height;
 			break;
 		case PIXEL_FORMAT_RGBA_8888:
-			bufferSize = rowStride * height; // rowStride已经包含了4字节/像素
+			bufferSize = rowStride * height;
 			break;
 		default:
 			bufferSize = rowStride * height;
@@ -463,13 +577,175 @@ napi_value Arkts_zxingcpp_BarcodeReader_readBitmap(napi_env env, napi_callback_i
 	
 	LOGD("Successfully read pixels, readSize: %{public}zu", readSize);
 	
-	auto image = ImageView{pixels, (int)width, (int)height, fmt, (int)rowStride}
-	.cropped(rect_left, rect_top, rect_width, rect_height)
-	.rotated(rotation);
-    
-	// 获取options
+	// 获取options并创建ReaderOptions
 	napi_value options = args[6];
-	napi_value result = Read(env, image, CreateReaderOptions(env, options));
+	ReaderOptions readerOpts = CreateReaderOptions(env, options);
+	
+	// 创建异步工作数据
+	AsyncReadWork* work = new AsyncReadWork();
+	work->pixels = pixels;  // 像素数据所有权转移给work
+	work->width = width;
+	work->height = height;
+	work->format = fmt;
+	work->rowStride = rowStride;
+	work->rect_left = rect_left;
+	work->rect_top = rect_top;
+	work->rect_width = rect_width;
+	work->rect_height = rect_height;
+	work->rotation = rotation;
+	work->options = readerOpts;
+	
+	// 创建Promise
+	napi_value promise;
+	napi_create_promise(env, &work->deferred, &promise);
+	
+	// 创建异步工作名称
+	napi_value resourceName;
+	napi_create_string_utf8(env, "ReadBarcodesAsync", NAPI_AUTO_LENGTH, &resourceName);
+	
+	// 创建异步工作
+	napi_status status = napi_create_async_work(
+		env,
+		nullptr,
+		resourceName,
+		ExecuteReadBarcodes,    // 在工作线程执行
+		CompleteReadBarcodes,   // 在主线程完成
+		work,
+		&work->asyncWork
+	);
+	
+	if (status != napi_ok) {
+		delete[] pixels;
+		delete work;
+		OH_PixelmapNative_Release(pixelmap);
+		napi_throw_error(env, nullptr, "Failed to create async work");
+		return nullptr;
+	}
+	
+	// 将异步工作加入队列
+	status = napi_queue_async_work(env, work->asyncWork);
+	if (status != napi_ok) {
+		napi_delete_async_work(env, work->asyncWork);
+		delete[] pixels;
+		delete work;
+		OH_PixelmapNative_Release(pixelmap);
+		napi_throw_error(env, nullptr, "Failed to queue async work");
+		return nullptr;
+	}
+	
+	// 释放pixelmap（像素数据已复制）
+	OH_PixelmapNative_Release(pixelmap);
+	
+	LOGD("Async work queued successfully");
+	
+	// 返回Promise
+	return promise;
+}
+
+napi_value Arkts_zxingcpp_BarcodeReader_readBitmapSync(napi_env env, napi_callback_info info)
+{
+	size_t size = 7;
+	napi_value args[7] = {nullptr};
+	napi_get_cb_info(env, info, &size, args, nullptr, nullptr);
+	// 读取pixelmap数据
+	napi_value pixelmapNapi = args[0];
+	OH_PixelmapNative *pixelmap = nullptr;
+	int rc = OH_PixelmapNative_ConvertPixelmapNativeFromNapi(env, pixelmapNapi, &pixelmap);
+	if (rc != 0){
+		napi_throw_error(env, nullptr, "Failed to convert to OpenharmonyPixelmap");
+		return nullptr;
+	}
+	OH_Pixelmap_ImageInfo *imageInfo = nullptr;
+	rc = OH_PixelmapImageInfo_Create(&imageInfo);
+	if (rc != 0){
+		OH_PixelmapNative_Release(pixelmap);
+		napi_throw_error(env, nullptr, "Failed to create image info");
+		return nullptr;
+	}
+	rc = OH_PixelmapNative_GetImageInfo(pixelmap, imageInfo);
+    if (rc != 0){
+		OH_PixelmapImageInfo_Release(imageInfo);
+		OH_PixelmapNative_Release(pixelmap);
+		napi_throw_error(env, nullptr, "Failed to get image info from OpenharmonyPixelmap");
+		return nullptr;
+	}
+	int32_t pixelFormat;
+	uint32_t width, height, rowStride;
+    OH_PixelmapImageInfo_GetWidth(imageInfo, &width);
+    OH_PixelmapImageInfo_GetHeight(imageInfo, &height);
+	OH_PixelmapImageInfo_GetRowStride(imageInfo, &rowStride);
+	rc = OH_PixelmapImageInfo_GetPixelFormat(imageInfo, &pixelFormat);
+    if (rc != 0){
+		OH_PixelmapImageInfo_Release(imageInfo);
+		OH_PixelmapNative_Release(pixelmap);
+		napi_throw_error(env, nullptr, "Failed to get pixel format from OpenharmonyPixelmap");
+		return nullptr;
+	}
+    OH_PixelmapImageInfo_Release(imageInfo);
+	
+	ImageFormat fmt = ImageFormat::None;
+	switch (pixelFormat) {
+	case PIXEL_FORMAT_ALPHA_8 : fmt = ImageFormat::Lum; break;
+	case PIXEL_FORMAT_RGBA_8888 : fmt = ImageFormat::RGBA; break;
+	default: 
+		OH_PixelmapNative_Release(pixelmap);
+		napi_throw_error(env, nullptr, "Unsupported image format in OpenharmonyPixelmap");
+		return nullptr;
+	}
+	// 读取rect/rotation数据
+	napi_value rect_left_napi = args[1];
+	napi_value rect_top_napi = args[2];
+	napi_value rect_width_napi = args[3];
+	napi_value rect_height_napi = args[4];
+    napi_value rotation_napi = args[5];
+	int32_t rect_left, rect_top, rect_width, rect_height, rotation;
+	napi_get_value_int32(env, rect_left_napi, &rect_left);
+	napi_get_value_int32(env, rect_top_napi, &rect_top);
+	napi_get_value_int32(env, rect_width_napi, &rect_width);
+	napi_get_value_int32(env, rect_height_napi, &rect_height);
+	napi_get_value_int32(env, rotation_napi, &rotation);
+
+	// 根据像素格式计算正确的缓冲区大小
+	size_t bufferSize = 0;
+	switch (pixelFormat) {
+		case PIXEL_FORMAT_ALPHA_8:
+			bufferSize = rowStride * height;
+			break;
+		case PIXEL_FORMAT_RGBA_8888:
+			bufferSize = rowStride * height;
+			break;
+		default:
+			bufferSize = rowStride * height;
+			break;
+	}
+	
+	LOGD("Allocating buffer, size: %{public}zu, width: %{public}u, height: %{public}u, rowStride: %{public}u", 
+	     bufferSize, width, height, rowStride);
+	
+	// 分配内存并读取像素数据
+	uint8_t *pixels = new uint8_t[bufferSize];
+	size_t readSize = bufferSize;
+	rc = OH_PixelmapNative_ReadPixels(pixelmap, pixels, &readSize);
+	if (rc != 0) {
+		LOGE("Failed to read pixels, rc: %{public}d, bufferSize: %{public}zu, readSize: %{public}zu", 
+		     rc, bufferSize, readSize);
+		delete[] pixels;
+		OH_PixelmapNative_Release(pixelmap);
+		napi_throw_error(env, nullptr, "Failed to read pixel data");
+		return nullptr;
+	}
+	
+	LOGD("Successfully read pixels, readSize: %{public}zu", readSize);
+	
+	// 获取options并创建ReaderOptions
+	napi_value options = args[6];
+	ReaderOptions readerOpts = CreateReaderOptions(env, options);
+
+	auto image = ImageView{pixels, (int)width, (int)height, fmt, (int)rowStride}
+		.cropped(rect_left, rect_top, rect_width, rect_height)
+		.rotated(rotation);
+
+	napi_value result = Read(env, image, readerOpts);
 	
 	// 清理资源
 	delete[] pixels;
@@ -478,13 +754,13 @@ napi_value Arkts_zxingcpp_BarcodeReader_readBitmap(napi_env env, napi_callback_i
 	return result;
 }
 
-
 EXTERN_C_START
 static napi_value Init(napi_env env, napi_value exports)
 {
     napi_property_descriptor desc[] = {
-        { "readBitmap", nullptr, Arkts_zxingcpp_BarcodeReader_readBitmap, nullptr, nullptr, nullptr, napi_default, nullptr }
-    };
+        { "readBitmap", nullptr, Arkts_zxingcpp_BarcodeReader_readBitmap, nullptr, nullptr, nullptr, napi_default, nullptr },
+    	{ "readBitmapSync", nullptr, Arkts_zxingcpp_BarcodeReader_readBitmapSync, nullptr, nullptr, nullptr, napi_default, nullptr }
+	};
     napi_define_properties(env, exports, sizeof(desc) / sizeof(desc[0]), desc);
     return exports;
 }

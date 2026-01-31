@@ -5,7 +5,7 @@
 
 import { common2D } from '@kit.ArkGraphics2D';
 import { image } from '@kit.ImageKit';
-import { readBitmap } from 'libzxingcpp.so';
+import { readBitmap, readBitmapSync } from 'libzxingcpp.so';
 
 export enum Format{
   NONE, AZTEC, CODABAR, CODE_39, CODE_93, CODE_128, DATA_BAR, DATA_BAR_EXPANDED, DATA_BAR_LIMITED,
@@ -123,8 +123,14 @@ export class BarcodeReader {
   }
   public lastReadTime : number = 0 // runtime of last read call in ms (for debugging purposes only)
 
-  public read(bitmap: image.PixelMap, cropRect: common2D.Rect = {left: 0, top: 0, right: 0, bottom: 0}, rotation: number = 0): Array<Result> {
-    let result = readBitmap(bitmap, cropRect.left, cropRect.top, cropRect.right - cropRect.left, cropRect.bottom - cropRect.top, rotation, this.options)
+  public async read(bitmap: image.PixelMap, cropRect: common2D.Rect = {left: 0, top: 0, right: 0, bottom: 0}, rotation: number = 0): Promise<Array<Result>> {
+    let result = await readBitmap(bitmap, cropRect.left, cropRect.top, cropRect.right - cropRect.left, cropRect.bottom - cropRect.top, rotation, this.options)
+    this.lastReadTime = result.time
+    return result.res
+  }
+
+  public readSync(bitmap: image.PixelMap, cropRect: common2D.Rect = {left: 0, top: 0, right: 0, bottom: 0}, rotation: number = 0): Array<Result> {
+    let result = readBitmapSync(bitmap, cropRect.left, cropRect.top, cropRect.right - cropRect.left, cropRect.bottom - cropRect.top, rotation, this.options)
     this.lastReadTime = result.time
     return result.res
   }
