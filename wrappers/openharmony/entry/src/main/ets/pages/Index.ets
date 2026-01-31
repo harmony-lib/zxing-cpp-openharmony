@@ -1,26 +1,60 @@
 import { photoAccessHelper } from '@kit.MediaLibraryKit';
 import { image } from '@kit.ImageKit';
-import { BarcodeReader, Options, Result, Format } from '@harmony-lib/zxing';
+import { BarcodeReader, Options, Result, Format, Binarizer, TextMode } from '@harmony-lib/zxing';
 import { common2D } from '@kit.ArkGraphics2D';
 import { fileIo } from '@kit.CoreFileKit';
 
+interface formatToString {
+  id: Format,
+  name: string
+}
 @Entry
 @Component
 struct Index {
-  @State message: string = 'ZXing-CPP 二维码/条形码扫描测试';
-  @State resultText: string = '点击下方按钮选择图片进行扫描';
+  @State message: string = 'ZXing-CPP 演示';
+  @State resultText: string = '选择图片开始扫描';
   @State imagePixelMap: image.PixelMap | null = null;
-  // 创建Options并指定要识别的格式（QR码、常见条形码等）
-  // 启用优化选项以加速大图处理
-  private reader: BarcodeReader = new BarcodeReader(new Options(
-    new Set([Format.QR_CODE]),
-    true,  // tryHarder
-    true,  // tryRotate
-    false, // tryInvert
-    true,  // tryDownscale - 重要！自动缩小大图
-    false, // tryDenoise
-    false  // isPure
-  ));
+  @State scanTime: string = '0';
+  @State showSettings: boolean = false;
+  @State isScanning: boolean = false;
+
+  // 可配置参数
+  @State selectedFormats: Set<Format> = new Set([Format.QR_CODE]);
+  @State tryHarder: boolean = true;
+  @State tryRotate: boolean = true;
+  @State tryInvert: boolean = false;
+  @State tryDownscale: boolean = true;
+  @State tryDenoise: boolean = false;
+  @State isPure: boolean = false;
+  @State binarizer: Binarizer = Binarizer.LOCAL_AVERAGE;
+  @State downscaleFactor: number = 3;
+  @State downscaleThreshold: number = 500;
+
+  private allFormats: Array<formatToString> = [
+    { id: Format.QR_CODE, name: 'QR码' },
+    { id: Format.EAN_13, name: 'EAN-13' },
+    { id: Format.EAN_8, name: 'EAN-8' },
+    { id: Format.CODE_128, name: 'Code128' },
+    { id: Format.CODE_39, name: 'Code39' },
+    { id: Format.DATA_MATRIX, name: 'DataMatrix' },
+    { id: Format.PDF_417, name: 'PDF417' },
+    { id: Format.AZTEC, name: 'Aztec' },
+  ];
+
+  getReader(): BarcodeReader {
+    return new BarcodeReader(new Options(
+      this.selectedFormats,
+      this.tryHarder,
+      this.tryRotate,
+      this.tryInvert,
+      this.tryDownscale,
+      this.tryDenoise,
+      this.isPure,
+      this.binarizer,
+      this.downscaleFactor,
+      this.downscaleThreshold
+    ));
+  }
 
   async selectImage() {
     try {
@@ -35,139 +69,244 @@ struct Index {
         await this.decodeImage(photoSelectResult.photoUris[0]);
       }
     } catch (err) {
-      this.resultText = `选择图片失败: ${err.message}`;
+      this.resultText = `选择失败: ${err.message}`;
     }
   }
 
   async decodeImage(uri: string) {
+    this.isScanning = true;
+    this.resultText = '正在扫描...';
+
     try {
-      // copy到沙箱
-      // 以只读模式打开指定的文件，通过传入的uri参数确定要打开的文件位置
-      const file = fileIo.openSync(uri, fileIo.OpenMode.READ_ONLY)
-      // 构建一个新的文件路径，存储拷贝后的文件
-      const filePath = getContext(this).cacheDir + '/' + file.name
-      // 将打开的文件同步的复制到新构建的文件路径
-      fileIo.copyFileSync(file.fd, filePath)
-      // 创建ImageSource
+      const file = fileIo.openSync(uri, fileIo.OpenMode.READ_ONLY);
+      const filePath = getContext(this).cacheDir + '/' + file.name;
+      fileIo.copyFileSync(file.fd, filePath);
+
       const imageSource = image.createImageSource(file.fd);
-      // 获取PixelMap
       this.imagePixelMap = await imageSource.createPixelMap();
 
-      // 使用BarcodeReader扫描
-      const startTime = Date.now();
-      const results: Array<Result> = this.reader.readSync(
+      const reader = this.getReader();
+      const results: Array<Result> = await reader.read(
         this.imagePixelMap,
         { left: 0, top: 0, right: 0, bottom: 0 } as common2D.Rect,
         0
       );
-      const endTime = Date.now();
 
-      // 显示结果
+      this.scanTime = reader.lastReadTime.toString();
+
       if (results && results.length > 0) {
-        let resultInfo = `✅ 扫描成功！\n\n`;
-        resultInfo += `识别到 ${results.length} 个码\n`;
-        resultInfo += `耗时: ${this.reader.lastReadTime}ms\n\n`;
+        let resultInfo = `🎉 成功识别 ${results.length} 个码\n`;
+        resultInfo += `⏱️ 耗时: ${this.scanTime}ms\n\n`;
 
         results.forEach((result, index) => {
-          resultInfo += `--- 结果 ${index + 1} ---\n`;
-          resultInfo += `格式: ${this.getFormatName(result.format)}\n`;
-          resultInfo += `内容: ${result.text || '(二进制数据)'}\n`;
-          if (result.ecLevel) {
-            resultInfo += `纠错级别: ${result.ecLevel}\n`;
-          }
-          resultInfo += `方向: ${result.orientation}°\n`;
-          resultInfo += `\n`;
+          resultInfo += `━━━━━ 结果 ${index + 1} ━━━━━\n`;
+          resultInfo += `📊 格式: ${this.getFormatName(result.format)}\n`;
+          resultInfo += `📝 内容: ${result.text || '(二进制)'}\n`;
+          if (result.ecLevel) resultInfo += `🛡️ 纠错: ${result.ecLevel}\n`;
+          resultInfo += `🔄 方向: ${result.orientation}°\n\n`;
         });
 
         this.resultText = resultInfo;
       } else {
-        this.resultText = `❌ 未识别到任何条形码或二维码\n请尝试其他图片`;
+        this.resultText = `❌ 未识别到码\n💡 提示: 尝试调整参数或更换图片`;
       }
-      fileIo.closeSync(file.fd)
+
+      fileIo.closeSync(file.fd);
     } catch (err) {
-      this.resultText = `解码失败: ${err.message}`;
-      console.log(`解码失败: ${err.message}`)
+      this.resultText = `⚠️ 解码失败\n${err.message}`;
+      console.error(`解码失败: ${err.message}`);
+    } finally {
+      this.isScanning = false;
     }
   }
 
   getFormatName(format: number): string {
     const formats = ['NONE', 'AZTEC', 'CODABAR', 'CODE_39', 'CODE_93', 'CODE_128',
-                     'DATA_BAR', 'DATA_BAR_EXPANDED', 'DATA_BAR_LIMITED', 'DATA_MATRIX',
-                     'DX_FILM_EDGE', 'EAN_8', 'EAN_13', 'ITF', 'MAXICODE', 'PDF_417',
-                     'QR_CODE', 'MICRO_QR_CODE', 'RMQR_CODE', 'UPC_A', 'UPC_E'];
+      'DATA_BAR', 'DATA_BAR_EXP', 'DATA_BAR_LTD', 'DATA_MATRIX', 'DX_FILM',
+      'EAN_8', 'EAN_13', 'ITF', 'MAXICODE', 'PDF_417', 'QR_CODE',
+      'MICRO_QR', 'RMQR', 'UPC_A', 'UPC_E'];
     return formats[format] || 'UNKNOWN';
+  }
+
+  toggleFormat(format: Format) {
+    if (this.selectedFormats.has(format)) {
+      this.selectedFormats.delete(format);
+    } else {
+      this.selectedFormats.add(format);
+    }
+    this.selectedFormats = new Set(this.selectedFormats);
+  }
+
+  @Builder settingsPanel() {
+    Column() {
+      // 格式选择
+      Text('识别格式').fontSize(16).fontWeight(FontWeight.Bold).margin({ bottom: 10 })
+      Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {
+        ForEach(this.allFormats, (item: formatToString) => {
+          Button(item.name)
+            .fontSize(12)
+            .padding({ left: 12, right: 12, top: 6, bottom: 6 })
+            .margin({ right: 8, bottom: 8 })
+            .backgroundColor(this.selectedFormats.has(item.id) ? '#007DFF' : '#F0F0F0')
+            .fontColor(this.selectedFormats.has(item.id) ? Color.White : Color.Black)
+            .onClick(() => this.toggleFormat(item.id))
+        })
+      }.margin({ bottom: 20 })
+
+      // 优化选项
+      Text('优化选项').fontSize(16).fontWeight(FontWeight.Bold).margin({ bottom: 10 })
+      this.switchItem('增强识别 (tryHarder)', this.tryHarder, (val) => { this.tryHarder = val })
+      this.switchItem('旋转识别 (tryRotate)', this.tryRotate, (val) => { this.tryRotate = val })
+      this.switchItem('反色识别 (tryInvert)', this.tryInvert, (val) => { this.tryInvert = val })
+      this.switchItem('缩小大图 (tryDownscale) ⭐', this.tryDownscale, (val) => { this.tryDownscale = val })
+      this.switchItem('降噪处理 (tryDenoise)', this.tryDenoise, (val) => { this.tryDenoise = val })
+      this.switchItem('纯净模式 (isPure)', this.isPure, (val) => { this.isPure = val })
+
+      // 高级参数
+      Text('高级参数').fontSize(16).fontWeight(FontWeight.Bold).margin({ top: 20, bottom: 10 })
+
+      Row() {
+        Text(`缩小倍数: ${this.downscaleFactor}`)
+        Slider({ value: this.downscaleFactor, min: 2, max: 5, step: 1 })
+          .layoutWeight(1)
+          .margin({ left: 10 })
+          .onChange((value) => { this.downscaleFactor = Math.round(value) })
+      }.width('100%').margin({ bottom: 10 })
+
+      Row() {
+        Text(`缩小阈值: ${this.downscaleThreshold}`)
+        Slider({ value: this.downscaleThreshold, min: 300, max: 1500, step: 100 })
+          .layoutWeight(1)
+          .margin({ left: 10 })
+          .onChange((value) => { this.downscaleThreshold = Math.round(value) })
+      }.width('100%')
+    }
+    .padding(20)
+    .backgroundColor(Color.White)
+  }
+
+  @Builder switchItem(label: string, checked: boolean, onChange: (val: boolean) => void) {
+    Row() {
+      Text(label).fontSize(14).layoutWeight(1)
+      Toggle({ type: ToggleType.Switch, isOn: checked })
+        .onChange(onChange)
+    }
+    .width('100%')
+    .height(40)
+    .margin({ bottom: 5 })
   }
 
   build() {
     Column() {
-      // 标题
-      Text(this.message)
-        .fontSize(20)
-        .fontWeight(FontWeight.Bold)
-        .margin({ top: 20, bottom: 20 })
+      // 顶部标题栏
+      Row() {
+        Text(this.message)
+          .fontSize(20)
+          .fontWeight(FontWeight.Bold)
+          .layoutWeight(1)
 
-      // 图片预览区域
-      if (this.imagePixelMap) {
-        Image(this.imagePixelMap)
-          .width('90%')
-          .height(300)
-          .objectFit(ImageFit.Contain)
-          .border({ width: 1, color: '#CCCCCC' })
-          .borderRadius(8)
-          .margin({ bottom: 20 })
-      } else {
-        Column() {
-          Text('📷')
-            .fontSize(60)
-          Text('未选择图片')
-            .fontSize(14)
-            .fontColor('#999999')
-            .margin({ top: 10 })
-        }
-        .width('90%')
-        .height(300)
-        .justifyContent(FlexAlign.Center)
-        .border({ width: 1, color: '#CCCCCC', style: BorderStyle.Dashed })
-        .borderRadius(8)
-        .margin({ bottom: 20 })
-      }
-
-      // 结果显示区域
-      Scroll() {
-        Text(this.resultText)
-          .fontSize(14)
-          .padding(15)
-          .width('90%')
-          .backgroundColor('#F5F5F5')
-          .borderRadius(8)
+        Button('⚙️')
+          .fontSize(18)
+          .backgroundColor(this.showSettings ? '#007DFF' : '#F0F0F0')
+          .fontColor(this.showSettings ? Color.White : Color.Black)
+          .width(40)
+          .height(40)
+          .onClick(() => { this.showSettings = !this.showSettings })
       }
       .width('100%')
-      .height(200)
-      .margin({ bottom: 20 })
+      .padding({ left: 20, right: 20, top: 20, bottom: 10 })
 
-      // 选择图片按钮
-      Button('选择图片扫描')
-        .width('90%')
-        .height(50)
-        .fontSize(16)
-        .onClick(() => {
-          this.selectImage();
-        })
-        .margin({ bottom: 10 })
+      if (this.showSettings) {
+        Scroll() {
+          this.settingsPanel()
+        }
+        .height('40%')
+        .scrollBar(BarState.Auto)
+        .backgroundColor('#FAFAFA')
+      }
 
-      // 清除按钮
-      Button('清除')
-        .width('90%')
-        .height(50)
-        .fontSize(16)
-        .backgroundColor('#FF6B6B')
-        .onClick(() => {
-          this.imagePixelMap = null;
-          this.resultText = '点击下方按钮选择图片进行扫描';
-        })
+      Scroll() {
+        Column() {
+          // 图片预览
+          if (this.imagePixelMap) {
+            Image(this.imagePixelMap)
+              .width('100%')
+              .height(200)
+              .objectFit(ImageFit.Contain)
+              .borderRadius(8)
+              .margin({ bottom: 15 })
+          } else {
+            Column() {
+              Text('📷').fontSize(50).margin({ bottom: 10 })
+              Text('选择图片').fontSize(14).fontColor('#999')
+            }
+            .width('100%')
+            .height(200)
+            .justifyContent(FlexAlign.Center)
+            .border({ width: 2, color: '#E0E0E0', style: BorderStyle.Dashed })
+            .borderRadius(8)
+            .margin({ bottom: 15 })
+          }
+
+          // 结果显示
+          Column() {
+            Row() {
+              Text('扫描结果').fontSize(16).fontWeight(FontWeight.Bold).layoutWeight(1)
+              if (this.scanTime !== '0') {
+                Text(`⏱️ ${this.scanTime}ms`)
+                  .fontSize(12)
+                  .fontColor('#666')
+              }
+            }.width('100%').margin({ bottom: 10 })
+
+            Text(this.resultText)
+              .fontSize(13)
+              .width('100%')
+              .padding(15)
+              .backgroundColor('#F5F5F5')
+              .borderRadius(8)
+              .fontColor(this.isScanning ? '#007DFF' : '#333')
+          }
+          .padding(20)
+          .backgroundColor(Color.White)
+          .borderRadius(12)
+          .margin({ bottom: 15 })
+
+          // 操作按钮
+          Button('选择图片扫描')
+            .width('100%')
+            .height(50)
+            .fontSize(16)
+            .enabled(!this.isScanning)
+            .opacity(this.isScanning ? 0.5 : 1)
+            .onClick(() => { this.selectImage() })
+            .margin({ bottom: 10 })
+
+          Button('清除')
+            .width('100%')
+            .height(50)
+            .fontSize(16)
+            .backgroundColor('#F56C6C')
+            .enabled(!this.isScanning)
+            .opacity(this.isScanning ? 0.5 : 1)
+            .onClick(() => {
+              this.imagePixelMap = null;
+              this.resultText = '选择图片开始扫描';
+              this.scanTime = '0';
+            })
+
+          // 底部提示
+          Text('💡 提示：点击右上角⚙️调整参数')
+            .fontSize(12)
+            .fontColor('#999')
+            .margin({ top: 15 })
+        }
+        .padding(20)
+      }
+      .layoutWeight(1)
     }
     .width('100%')
     .height('100%')
-    .padding(20)
+    .backgroundColor('#F8F9FA')
   }
 }

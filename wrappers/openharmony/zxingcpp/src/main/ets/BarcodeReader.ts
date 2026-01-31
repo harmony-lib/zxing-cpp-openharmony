@@ -12,23 +12,23 @@ export enum Format{
   DATA_MATRIX, DX_FILM_EDGE, EAN_8, EAN_13, ITF, MAXICODE, PDF_417, QR_CODE, MICRO_QR_CODE, RMQR_CODE, UPC_A, UPC_E
 }
 
-enum ContentType {
+export enum ContentType {
   TEXT, BINARY, MIXED, GS1, ISO15434, UNKNOWN_ECI
 }
 
-enum Binarizer {
+export enum Binarizer {
   LOCAL_AVERAGE, GLOBAL_HISTOGRAM, FIXED_THRESHOLD, BOOL_CAST
 }
 
-enum EanAddOnSymbol {
+export enum EanAddOnSymbol {
   IGNORE, READ, REQUIRE
 }
 
-enum TextMode {
+export enum TextMode {
   PLAIN, ECI, HRI, HEX, ESCAPED
 }
 
-enum ErrorType {
+export enum ErrorType {
   FORMAT, CHECKSUM, UNSUPPORTED
 }
 
@@ -86,12 +86,12 @@ export class Options {
   }
 }
 
-interface ZxingError {
+export interface ZxingError {
   type: ErrorType;
   message: string;
 }
 
-interface Position {
+export interface Position {
   topLeft: common2D.Point,
   topRight: common2D.Point,
   bottomRight: common2D.Point,

@@ -28,6 +28,7 @@ Thanks a lot for your contribution!
   * [iOS](wrappers/ios/README.md)
   * [Kotlin/Native](wrappers/kn/README.md)
   * [.NET](wrappers/dotnet/README.md)
+  * [OpenHarmony](wrappers/openharmony/README_zh.md) ([English](wrappers/openharmony/README_en.md))
   * [Python](wrappers/python/README.md)
   * [Qt](wrappers/qt/README.md)
   * [Rust](wrappers/rust/README.md)

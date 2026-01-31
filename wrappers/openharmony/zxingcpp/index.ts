@@ -1,1 +1,2 @@
-export { BarcodeReader, Options, Result, Format } from './src/main/ets/BarcodeReader'
+export { BarcodeReader, Options, Result, Format, ContentType,
+  Binarizer, EanAddOnSymbol, TextMode, ErrorType, ZxingError, Position  } from './src/main/ets/BarcodeReader'
