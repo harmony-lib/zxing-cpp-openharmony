@@ -1,0 +1,10 @@
+[
+    {
+        "Name": "zxing-cpp",
+        "License": "Apache-2.0 License",
+        "License File": "https://github.com/zxing-cpp/zxing-cpp/blob/master/LICENSE",
+        "Version Number": "2.3.0",
+        "Upstream URL": "https://github.com/zxing-cpp/zxing-cpp",
+        "Description": "C++ port of ZXing"
+    }
+]

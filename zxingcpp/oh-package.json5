@@ -1,0 +1,25 @@
+{
+  "types": "",
+  "type": "module",
+  "tags": [
+    "zxing",
+    "zxingcpp"
+  ],
+  "keywords": [
+    "harmonyos",
+    "openharmony",
+    "arkts",
+    "zxing",
+    "zxingcpp",
+  ],
+  "name": "@harmony-lib/zxing",
+  "version": "1.0.0-rc.0",
+  "description": "multi-format linear/matrix barcode image processing library.",
+  "repository": "https://github.com/SettZhao/zxing-cpp-openharmony",
+  "main": "index.ts",
+  "author": "SettZhao",
+  "license": "Apache License 2.0",
+  "dependencies": {
+    "libzxingcpp.so": "file:./src/main/cpp/types/libzxingcpp"
+  }
+}

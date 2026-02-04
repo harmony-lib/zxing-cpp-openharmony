@@ -1,0 +1,9 @@
+{
+  "module": {
+    "name": "zxingcpp",
+    "type": "har",
+    "deviceTypes": [
+      "default"
+    ]
+  }
+}
