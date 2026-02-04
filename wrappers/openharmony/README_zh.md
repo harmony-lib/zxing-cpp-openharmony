@@ -238,10 +238,10 @@ constructor(
 | 参数 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
 | `formats` | `Set<Format>` | 全部格式 | 要识别的码制集合 |
-| `tryHarder` | `boolean` | `true` | 增强识别模式，提高准确率但耗时更长 |
-| `tryRotate` | `boolean` | `true` | 尝试旋转图片识别（90°/180°/270°） |
+| `tryHarder` | `boolean` | `false` | 增强识别模式，提高准确率但耗时更长 |
+| `tryRotate` | `boolean` | `false` | 尝试旋转图片识别（90°/180°/270°） |
 | `tryInvert` | `boolean` | `false` | 尝试反色识别（白底黑码 ↔ 黑底白码） |
-| `tryDownscale` | `boolean` | `true` | 自动缩小大图 ⭐**重要** |
+| `tryDownscale` | `boolean` | `false` | 自动缩小大图 ⭐**重要** |
 | `tryDenoise` | `boolean` | `false` | 降噪处理 |
 | `isPure` | `boolean` | `false` | 纯净模式（图片只含一个码且无干扰） |
 | `binarizer` | `Binarizer` | `LOCAL_AVERAGE` | 二值化算法 |
@@ -603,18 +603,12 @@ results.forEach((result, index) => {
 
 - DevEco Studio 5.0+
 - OpenHarmony SDK API 12+
-- CMake 3.16+
-- Node.js 16+ (用于 ohpm)
 
 #### 构建项目
 
 ```bash
 # 安装依赖
 ohpm install
-
-# 构建 C++ 库
-cd wrappers/openharmony/zxingcpp
-# DevEco Studio 会自动触发 CMake 构建
 
 # 运行示例应用
 # 在 DevEco Studio 中打开 entry 模块并运行
@@ -636,12 +630,6 @@ describe('BarcodeReader', () => {
   });
 });
 ```
-
-#### 代码规范
-
-- **C++**: 遵循 [Google C++ Style Guide](https://google.github.io/styleguide/cppguide.html)
-- **ArkTS/TypeScript**: 遵循 [OpenHarmony 代码规范](https://gitee.com/openharmony/docs/blob/master/zh-cn/contribute/OpenHarmony-coding-style-guide.md)
-- 提交前运行 `clang-format` 格式化 C++ 代码
 
 ### 报告问题
 
@@ -667,8 +655,8 @@ describe('BarcodeReader', () => {
 
 ## 📮 联系方式
 
-- **Issues**: [GitHub Issues](https://github.com/yourusername/zxing-cpp-openharmony/issues)
-- **Discussions**: [GitHub Discussions](https://github.com/yourusername/zxing-cpp-openharmony/discussions)
+- **Issues**: [GitHub Issues](https://github.com/SettZhao/zxing-cpp-openharmony/issues)
+- **Discussions**: [GitHub Discussions](https://github.com/SettZhao/zxing-cpp-openharmony/discussions)
 
 ---
 

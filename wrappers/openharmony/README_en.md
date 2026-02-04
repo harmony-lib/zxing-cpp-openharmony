@@ -238,10 +238,10 @@ constructor(
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `formats` | `Set<Format>` | All formats | Set of formats to recognize |
-| `tryHarder` | `boolean` | `true` | Enhanced mode, better accuracy but slower |
-| `tryRotate` | `boolean` | `true` | Try rotation (90°/180°/270°) |
+| `tryHarder` | `boolean` | `false` | Enhanced mode, better accuracy but slower |
+| `tryRotate` | `boolean` | `false` | Try rotation (90°/180°/270°) |
 | `tryInvert` | `boolean` | `false` | Try inversion (white on black ↔ black on white) |
-| `tryDownscale` | `boolean` | `true` | Auto downscale large images ⭐**IMPORTANT** |
+| `tryDownscale` | `boolean` | `false` | Auto downscale large images ⭐**IMPORTANT** |
 | `tryDenoise` | `boolean` | `false` | Denoise processing |
 | `isPure` | `boolean` | `false` | Pure mode (single code, no interference) |
 | `binarizer` | `Binarizer` | `LOCAL_AVERAGE` | Binarization algorithm |
@@ -603,8 +603,6 @@ Contributions, issues and feature requests are welcome!
 
 - DevEco Studio 5.0+
 - OpenHarmony SDK API 12+
-- CMake 3.16+
-- Node.js 16+ (for ohpm)
 
 #### Build
 
@@ -667,8 +665,8 @@ This project is licensed under [Apache License 2.0](LICENSE).
 
 ## 📮 Contact
 
-- **Issues**: [GitHub Issues](https://github.com/yourusername/zxing-cpp-openharmony/issues)
-- **Discussions**: [GitHub Discussions](https://github.com/yourusername/zxing-cpp-openharmony/discussions)
+- **Issues**: [GitHub Issues](https://github.com/SettZhao/zxing-cpp-openharmony/issues)
+- **Discussions**: [GitHub Discussions](https://github.com/SettZhao/zxing-cpp-openharmony/discussions)
 
 ---
 

@@ -2,15 +2,19 @@
   "types": "",
   "type": "module",
   "tags": [
+    "zxing",
+    "zxingcpp"
   ],
   "keywords": [
     "harmonyos",
     "openharmony",
-    "arkts"
+    "arkts",
+    "zxing",
+    "zxingcpp",
   ],
   "name": "@harmony-lib/zxing",
   "version": "1.0.0-rc.0",
-  "description": "A professional MQTT client library for OpenHarmony, based on Eclipse Paho MQTT C library.",
+  "description": "multi-format linear/matrix barcode image processing library.",
   "repository": "https://github.com/SettZhao/zxing-cpp-openharmony",
   "main": "index.ts",
   "author": "SettZhao",
