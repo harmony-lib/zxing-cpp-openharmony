@@ -8,6 +8,7 @@ interface formatToString {
   id: Format,
   name: string
 }
+
 @Entry
 @Component
 struct Index {
