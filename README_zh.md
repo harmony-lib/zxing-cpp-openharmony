@@ -6,7 +6,7 @@
 
 基于 [ZXing-CPP](https://github.com/zxing-cpp/zxing-cpp) 的 OpenHarmony/HarmonyOS 原生扩展库，支持快速高效的条形码和二维码识别。
 
-[English](README_en.md) | 简体中文
+[English](README) | 简体中文
 
 ## ✨ 特性
 
